@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Omaruru Rides - Taxi App</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+body{background:#f2f2f2;padding:12px}
+.header{background:#111;color:#fff;padding:16px;border-radius:12px;text-align:center}
+.header h1{font-size:24px}.header p{font-size:13px;opacity:.8;margin-top:4px}
+.card{background:#fff;padding:16px;border-radius:12px;margin-top:12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.card h2{font-size:18px;margin-bottom:10px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;margin-bottom:10px;font-size:15px}
+button{width:100%;padding:13px;border:none;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer}
+.btn-green{background:#25D366;color:#fff}
+.btn-dark{background:#111;color:#fff}
+.btn-blue{background:#007bff;color:#fff}
+.btn-red{background:#e74c3c;color:#fff}
+.taxi{border:1px solid #eee;border-radius:10px;padding:12px;margin-bottom:10px}
+.taxi b{font-size:16px}.taxi small{color:#666}
+.row{display:flex;gap:8px}.row button{flex:1}
+.hidden{display:none}
+.badge{display:inline-block;background:#e8f5e9;color:#1b7a2e;padding:3px 8px;border-radius:20px;font-size:12px}
+.admin-link{text-align:center;margin-top:14px;font-size:13px;color:#666;cursor:pointer}
+.footer{text-align:center;font-size:12px;color:#888;margin:16px 0}
+</style>
+</head>
+<body>
+
+<div class="header">
+<h1>🚕 OMARURU RIDES</h1>
+<p>Fast • Safe • Local Taxi - Omaruru, Namibia</p>
+<p>📞 081 123 4567 | Open 06:00 - 22:00</p>
+</div>
+
+<div class="card">
+<h2>🧑‍🤝‍🧑 Book a Ride</h2>
+<input id="custName" placeholder="Your Name e.g. Maria">
+<input id="custPhone" placeholder="Your Phone e.g. 081..." type="tel">
+<select id="pickup">
+<option value="">Pickup - Where are you?</option>
+<option>Omaruru Town Centre</option>
+<option>Omaruru Location</option>
+<option>Ozondje</option>
+<option>Ombongu</option>
+<option>Omaruru Hospital</option>
+<option>Omaruru Primary School</option>
+<option>Uis Road</option>
+<option>Karibib Road</option>
+<option>Other - Write in Notes</option>
+</select>
+<select id="dropoff">
+<option value="">Drop-off - Where to?</option>
+<option>Omaruru Town Centre</option>
+<option>Omaruru Location</option>
+<option>Ozondje</option>
+<option>Ombongu</option>
+<option>Omaruru Hospital</option>
+<option>Omaruru Primary School</option>
+<option>Uis Road</option>
+<option>Karibib Road</option>
+<option>Other - Write in Notes</option>
+</select>
+<input id="notes" placeholder="Notes e.g. 2 passengers, luggage">
+<button class="btn-green" onclick="bookRide()">✅ REQUEST TAXI ON WHATSAPP</button>
+<p style="font-size:12px;color:#666;text-align:center;margin-top:8px">Price: N$30 in town • N$50 Ozondje • N$70+ outside - Confirm with driver</p>
+</div>
+
+<div class="card">
+<h2>🚖 Available Taxis Now</h2>
+<div id="taxiList"></div>
+</div>
+
+<div class="card">
+<h2>👨‍✈️ Are You a Driver? Register</h2>
+<input id="driverName" placeholder="Driver Name">
+<input id="driverPhone" placeholder="Driver Phone e.g. 081..." type="tel">
+<input id="carModel" placeholder="Car e.g. Toyota Corolla White">
+<input id="plate" placeholder="Number Plate e.g. N1234-OM">
+<input id="driverArea" placeholder="Area e.g. Ozondje, Town">
+<button class="btn-blue" onclick="registerDriver()">📝 REGISTER AS DRIVER</button>
+<p style="font-size:12px;color:#666;text-align:center;margin-top:8px">Your number will show to customers after admin approves.</p>
+</div>
+
+<div class="card" id="adminLoginCard">
+<h2>🔐 Admin Login</h2>
+<input id="adminPin" placeholder="Enter Admin PIN" type="password" inputmode="numeric">
+<button class="btn-dark" onclick="unlockAdmin()">UNLOCK ADMIN</button>
+</div>
+
+<div class="card hidden" id="adminPanel">
+<h2>⚙️ Admin Panel - Drivers</h2>
+<div id="adminList"></div>
+<button class="btn-red" onclick="clearAll()">🗑️ Clear All Drivers</button>
+<button class="btn-dark" style="margin-top:8px" onclick="lockAdmin()">🔒 Lock Admin</button>
+</div>
+
+<div class="admin-link" onclick="document.getElementById('adminLoginCard').scrollIntoView({behavior:'smooth'})">Admin Login</div>
+<div class="footer">Omaruru Rides © 2026 - Made in Omaruru, Namibia</div>
+
+<script>
+// ===== CHANGE YOUR PIN HERE ONLY - ONE PLACE =====
+const ADMIN_PIN = '7788';
+const WHATSAPP_NUMBER = '264811234567'; // Change to your WhatsApp: 264 + number without 0
+
+let drivers = JSON.parse(localStorage.getItem('omaruru_drivers') || '[]');
+if(drivers.length===0){
+  drivers = [
+    {name:'Tomas - Corolla', phone:'0812345678', car:'Toyota Corolla White', plate:'N123-OM', area:'Town Centre', approved:true},
+    {name:'Maria - Polo', phone:'0818765432', car:'VW Polo Silver', plate:'N456-OM', area:'Ozondje', approved:true}
+  ];
+  localStorage.setItem('omaruru_drivers', JSON.stringify(drivers));
+}
+
+function render(){
+  let list = document.getElementById('taxiList');
+  let approved = drivers.filter(d=>d.approved);
+  if(approved.length===0) list.innerHTML='<p>No taxis online. Call 081 123 4567</p>';
+  else list.innerHTML = approved.map((d,i)=>`
+  <div class="taxi">
+    <b>${d.name}</b> <span class="badge">● Online</span><br>
+    <small>🚗 ${d.car} | ${d.plate} | 📍 ${d.area}</small><br><br>
+    <div class="row">
+      <button class="btn-green" onclick="callDriver('${d.phone}')">📞 CALL</button>
+      <button class="btn-dark" onclick="whatsappDriver('${d.phone}','${d.name}')">💬 WHATSAPP</button>
+    </div>
+  </div>`).join('');
+
+  let alist = document.getElementById('adminList');
+  if(alist) alist.innerHTML = drivers.map((d,i)=>`
+  <div class="taxi"><b>${d.name}</b> - ${d.phone}<br><small>${d.car} | ${d.plate} | ${d.area} | ${d.approved?'✅ Approved':'⏳ Pending'}</small><br><br>
+  <div class="row">
+    <button class="btn-green" onclick="approveDriver(${i})">${d.approved?'Unapprove':'Approve'}</button>
+    <button class="btn-red" onclick="deleteDriver(${i})">Delete</button>
+  </div></div>`).join('');
+}
+
+function callDriver(phone){ window.location.href='tel:'+phone; }
+function whatsappDriver(phone,name){
+  let msg = `Hi ${name}, I need a taxi in Omaruru. Pickup: ${document.getElementById('pickup').value||'-'} To: ${document.getElementById('dropoff').value||'-'}`;
+  window.open('https://wa.me/264'+phone.replace(/\D/g,'').replace(/^264/,'').replace(/^0/,'')+'?text='+encodeURIComponent(msg));
+}
+function bookRide(){
+  let name=document.getElementById('custName').value.trim();
+  let phone=document.getElementById('custPhone').value.trim();
+  let pickup=document.getElementById('pickup').value;
+  let drop=document.getElementById('dropoff').value;
+  let notes=document.getElementById('notes').value.trim();
+  if(!name||!phone||!pickup||!drop){ alert('Please fill Name, Phone, Pickup and Drop-off'); return; }
+  let msg=`🚕 NEW RIDE - OMARURU RIDES\nName: ${name}\nPhone: ${phone}\nFrom: ${pickup}\nTo: ${drop}\nNotes: ${notes||'None'}`;
+  window.open('https://wa.me/'+WHATSAPP_NUMBER+'?text='+encodeURIComponent(msg));
+  alert('Request sent! Driver will contact you.');
+}
+function registerDriver(){
+  let name=document.getElementById('driverName').value.trim();
+  let phone=document.getElementById('driverPhone').value.trim();
+  let car=document.getElementById('carModel').value.trim();
+  let plate=document.getElementById('plate').value.trim();
+  let area=document.getElementById('driverArea').value.trim();
+  if(!name||!phone||!car){ alert('Please fill Name, Phone and Car'); return; }
+  drivers.push({name,phone,car,plate,area,approved:false});
+  localStorage.setItem('omaruru_drivers', JSON.stringify(drivers));
+  render();
+  alert('Registered! Wait for Admin to approve you.');
+  document.getElementById('driverName').value='';document.getElementById('driverPhone').value='';document.getElementById('carModel').value='';document.getElementById('plate').value='';document.getElementById('driverArea').value='';
+}
+function unlockAdmin(){
+  if(document.getElementById('adminPin').value!==ADMIN_PIN){ alert('Wrong PIN'); return; }
+  document.getElementById('adminPanel').classList.remove('hidden');
+  document.getElementById('adminLoginCard').classList.add('hidden');
+  render();
+}
+function lockAdmin(){
+  document.getElementById('adminPanel').classList.add('hidden');
+  document.getElementById('adminLoginCard').classList.remove('hidden');
+  document.getElementById('adminPin').value='';
+}
+function approveDriver(i){ drivers[i].approved=!drivers[i].approved; localStorage.setItem('omaruru_drivers', JSON.stringify(drivers)); render(); }
+function deleteDriver(i){ if(confirm('Delete this driver?')){ drivers.splice(i,1); localStorage.setItem('omaruru_drivers', JSON.stringify(drivers)); render(); } }
+function clearAll(){ if(confirm('Clear ALL drivers?')){ drivers=[]; localStorage.setItem('omaruru_drivers', JSON.stringify(drivers)); render(); } }
+render();
+</script>
+</body>
+</html>
